@@ -1,13 +1,6 @@
 {
   "source": "https://www.nytimes.com/svc/wordle/v2/",
   "puzzles": {
-    "2026-11-14": {
-      "date": "2026-11-14",
-      "id": 1156,
-      "number": 1974,
-      "solution": "randy",
-      "editor": "Tracy Bennett"
-    },
     "2026-11-15": {
       "date": "2026-11-15",
       "id": 4790,
@@ -153,6 +146,13 @@
       "id": 711,
       "number": 1995,
       "solution": "cress",
+      "editor": "Tracy Bennett"
+    },
+    "2026-12-06": {
+      "date": "2026-12-06",
+      "id": 1940,
+      "number": 1996,
+      "solution": "rally",
       "editor": "Tracy Bennett"
     }
   }
