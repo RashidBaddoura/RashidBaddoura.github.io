@@ -1,13 +1,6 @@
 {
   "source": "https://www.nytimes.com/svc/wordle/v2/",
   "puzzles": {
-    "2026-11-18": {
-      "date": "2026-11-18",
-      "id": 2629,
-      "number": 1978,
-      "solution": "blurt",
-      "editor": "Tracy Bennett"
-    },
     "2026-11-19": {
       "date": "2026-11-19",
       "id": 1555,
@@ -153,6 +146,13 @@
       "id": 3865,
       "number": 1999,
       "solution": "quiet",
+      "editor": "Tracy Bennett"
+    },
+    "2026-12-10": {
+      "date": "2026-12-10",
+      "id": 1990,
+      "number": 2000,
+      "solution": "sappy",
       "editor": "Tracy Bennett"
     }
   }
