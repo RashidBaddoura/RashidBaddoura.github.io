@@ -1,13 +1,6 @@
 {
   "source": "https://www.nytimes.com/svc/wordle/v2/",
   "puzzles": {
-    "2026-11-20": {
-      "date": "2026-11-20",
-      "id": 1227,
-      "number": 1980,
-      "solution": "arose",
-      "editor": "Tracy Bennett"
-    },
     "2026-11-21": {
       "date": "2026-11-21",
       "id": 4794,
@@ -153,6 +146,13 @@
       "id": 2383,
       "number": 2001,
       "solution": "zilch",
+      "editor": "Tracy Bennett"
+    },
+    "2026-12-12": {
+      "date": "2026-12-12",
+      "id": 4656,
+      "number": 2002,
+      "solution": "agave",
       "editor": "Tracy Bennett"
     }
   }
