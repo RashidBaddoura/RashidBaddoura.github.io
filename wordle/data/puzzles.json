@@ -1,13 +1,6 @@
 {
   "source": "https://www.nytimes.com/svc/wordle/v2/",
   "puzzles": {
-    "2026-11-21": {
-      "date": "2026-11-21",
-      "id": 4794,
-      "number": 1981,
-      "solution": "stent",
-      "editor": "Tracy Bennett"
-    },
     "2026-11-22": {
       "date": "2026-11-22",
       "id": 4823,
@@ -153,6 +146,13 @@
       "id": 4656,
       "number": 2002,
       "solution": "agave",
+      "editor": "Tracy Bennett"
+    },
+    "2026-12-13": {
+      "date": "2026-12-13",
+      "id": 5167,
+      "number": 2003,
+      "solution": "remap",
       "editor": "Tracy Bennett"
     }
   }
