@@ -1,4 +1,5 @@
 import { localDate, nextMidnight, dayNumber, score, hardModeError, puzzleForDate, outcome, editGuess, SECRET, PREFIX, statistics, shareText } from './lib/game.mjs?v=rashid-1';
+import { createLetterToy } from './lib/letter-toy.mjs?v=toy-1';
 
 const $ = selector => document.querySelector(selector);
 const storageKey = 'personal-wordle-v1';
@@ -13,6 +14,7 @@ let date = localDate(), puzzle = null, dictionary = null, game = null, busy = fa
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const delay = ms => new Promise(resolve => setTimeout(resolve, reducedMotion ? 0 : ms));
 const tiles = [], keys = {};
+const letterToys = [];
 
 function persist() {
   try {
@@ -73,12 +75,14 @@ function render() {
     const states = guess && puzzle ? score(guess, puzzle.solution) : [];
     const row = tiles[r][0].parentElement;
     const expanded = text.length === 6;
-    row.classList.toggle('expanded', expanded);
     row.setAttribute('aria-label', `Guess ${r + 1}${expanded ? ', six letters' : ''}`);
     if (expanded && tiles[r].length === 5) {
-      const tile = document.createElement('div'); tile.className = 'tile reveal';
-      row.append(tile); tiles[r].push(tile);
-    } else if (!expanded && tiles[r].length === 6) tiles[r].pop().remove();
+      const tile = document.createElement('div'); tile.className = 'tile';
+      letterToys[r] = createLetterToy(tile, tiles[r][4], { reducedMotion, announce });
+      tiles[r].push(tile);
+    } else if (!expanded && tiles[r].length === 6) {
+      letterToys[r].destroy(); letterToys[r] = null; tiles[r].pop();
+    }
     for (let c = 0; c < tiles[r].length; c++) {
       const tile = tiles[r][c]; tile.textContent = text[c] || '';
       tile.dataset.state = states[c] || (text[c] ? 'tbd' : 'empty');
