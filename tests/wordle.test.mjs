@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localDate, nextMidnight, score, hardModeError, selectPuzzle, statistics, shareText } from '../wordle/lib/game.mjs';
+import { localDate, nextMidnight, score, hardModeError, puzzleForDate, outcome, editGuess, statistics, shareText } from '../wordle/lib/game.mjs';
 
 test('duplicate letters consume only available answer letters, with greens first',()=>{
   assert.deepEqual(score('allee','apple'),['correct','present','absent','absent','correct']);
@@ -14,12 +14,54 @@ test('hard mode preserves positions and the minimum count of duplicate hints',()
   assert.equal(hardModeError('ample',['apple'],'ample'),'');
   assert.equal(hardModeError('cared',['array'],'rarer'),'Guess must contain 2 Rs');
 });
-test('only the exact local date is selected, with no previous/future fallback',()=>{
-  const puzzle = {date:'2026-10-24',solution:'apple',number:1953};
-  const feed = {puzzles:{'2026-10-24':puzzle}};
-  assert.equal(selectPuzzle(feed,'2026-10-24'),puzzle);
-  assert.equal(selectPuzzle(feed,'2026-10-23'),null);
-  assert.equal(selectPuzzle(feed,'2026-10-25'),null);
+test('every date has the secret answer and a separate saved puzzle ID',()=>{
+  assert.equal(puzzleForDate('2026-12-06').solution,'rashid');
+  assert.equal(puzzleForDate('2030-01-01').solution,'rashid');
+  assert.notEqual(puzzleForDate('2026-12-06').id,puzzleForDate('2026-12-07').id);
+});
+test('RASHI is all green but only RASHID wins; six failed guesses still lose',()=>{
+  assert.deepEqual(score('rashi','rashid'),Array(5).fill('correct'));
+  assert.deepEqual(outcome(['rashi']),{won:false,finished:false});
+  assert.deepEqual(outcome(Array(6).fill('rashi')),{won:false,finished:true});
+  assert.deepEqual(score('rashid','rashid'),Array(6).fill('correct'));
+  assert.deepEqual(outcome(['rashi','rashid']),{won:true,finished:true});
+  assert.deepEqual(score('darts','rashid'),['present','correct','present','absent','present']);
+});
+test('only D after the exact RASHI draft reveals a sixth letter',()=>{
+  for(const word of ['rashi','crane','rashy']) {
+    for(const letter of 'abcdefghijklmnopqrstuvwxyz') {
+      const game={guesses:[],current:word,finished:false};
+      const unlocked=editGuess(game,letter);
+      assert.equal(unlocked,word==='rashi'&&letter==='d');
+      assert.equal(game.current,unlocked?'rashid':word);
+    }
+  }
+  const game={guesses:[],current:'rashi',finished:false};
+  assert.equal(editGuess(game,'D'),true);
+  assert.equal(editGuess(game,'x'),false);
+  assert.equal(editGuess(game,'Backspace'),true);
+  assert.equal(game.current,'rashi');
+  assert.equal(editGuess(game,'Backspace'),true);
+  assert.equal(game.current,'rash');
+  assert.equal(editGuess(game,'D'),true);
+  assert.equal(game.current,'rashd');
+});
+test('D after submitted RASHI starts the next guess and never reopens a row',()=>{
+  const game={guesses:['rashi'],current:'',finished:false};
+  editGuess(game,'D');
+  assert.equal(game.current,'d');
+  assert.deepEqual(game.guesses,['rashi']);
+  const lost={guesses:Array(6).fill('rashi'),current:'',finished:true};
+  assert.equal(editGuess(lost,'D'),false);
+  assert.equal(lost.guesses.length,6);
+});
+test('the secret can be entered on the sixth guess and shared with six squares',()=>{
+  const game={guesses:Array(5).fill('crane'),current:'rashi',finished:false};
+  editGuess(game,'d');
+  game.guesses.push(game.current);
+  Object.assign(game,outcome(game.guesses));
+  assert.equal(game.won,true);
+  assert.equal(shareText(puzzleForDate('2026-12-06'),game).split('\n').at(-1),'🟩🟩🟩🟩🟩🟩');
 });
 test('local midnight follows the local calendar in all tested timezones, including DST',()=>{
   const oldTZ = process.env.TZ;

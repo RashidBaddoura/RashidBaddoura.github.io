@@ -1,15 +1,17 @@
-# Wordle recreation
+# Wordle
 
-Static game at `https://rashidbaddoura.github.io/wordle/`. Six guesses, duplicate-letter scoring, keyboard input, hard mode, dark and high-contrast themes, local progress, statistics, and spoiler-free sharing.
+Static game at https://rashidbaddoura.github.io/wordle/ with six attempts, keyboard input, duplicate-letter scoring, hard mode, themes, local progress, statistics, and sharing.
 
-## Daily puzzles
+## Hidden sixth letter
 
-`scripts/update-wordle.mjs` fetches dated JSON from the public NYT Wordle service. The hourly `Update daily Wordle` workflow commits the feed, including already published upcoming dates. The browser reads the latest feed from the public repository, falling back to the bundled copy if needed. Only the record matching the device's local calendar date is playable. Midnight is computed as the next local calendar day, including DST changes. A visible or resumed tab rolls over automatically; unavailable days show a retry state, never an invented answer.
+Every day's answer is `rashid`. The board initially shows only five tiles per row, and the original dictionary remains unchanged. `rashi` is the only extra accepted five-letter guess. Submitting it produces five green tiles but does not win; it consumes an attempt like any other guess, including a loss on the sixth attempt.
 
-The midnight rule is a UI rule based on the player's device clock, like any client-side static game. Upcoming data is inspectable in the public repository, and a changed device clock can change the playable date. It is not a server-enforced anti-cheat gate. GitHub schedules can be delayed or disabled after prolonged repository inactivity, and the upstream public endpoint is not a guaranteed API. Published future records provide a buffer; manual refresh is available under Actions → Update daily Wordle → Run workflow.
+The sixth tile is created only when a player has the exact unsubmitted draft `rashi` and presses D, on either keyboard. That row expands and the D tile slides in. Enter submits `rashid` and wins. Other sixth-letter inputs are ignored. Backspace removes the sixth tile; D after an already submitted `rashi` starts the next draft normally.
 
-## Local development
+Each local date still starts a fresh round, with midnight calculated using the player's calendar and timezone, including DST changes. The fixed puzzle is generated locally, with no external answer feed or scheduled updates. Old puzzle records have a different ID, so today's former daily answer will not be resumed. Previous days' statistics are retained.
 
-Serve the repository root using `python -m http.server 8765`, then open `/wordle/`. Run `node --test tests/wordle.test.mjs` from the repository root. Refresh the feed with `node scripts/update-wordle.mjs`.
+## Development
 
-The UI uses the user's supplied screenshots and saved CSS measurements as references, with simplified navigation and no subscription, login, publisher credits, advertising, analytics, or tracking. The proprietary fonts were not present in the supplied files; system fonts are used. Progress and stats are independent and browser-local. The dictionary comes from https://github.com/tabatkins/wordle-list under its accompanying MIT license and is not guaranteed to track every change to the original game's accepted guesses.
+Serve the repository using `python -m http.server 8765`, then open `/wordle/`. Run `node --test tests/wordle.test.mjs`.
+
+The dictionary is from https://github.com/tabatkins/wordle-list under the MIT license in `wordle/data/WORDS-LICENSE.txt`.

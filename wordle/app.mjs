@@ -1,4 +1,4 @@
-import { localDate, nextMidnight, dayNumber, score, hardModeError, selectPuzzle, statistics, shareText } from './lib/game.mjs';
+import { localDate, nextMidnight, dayNumber, score, hardModeError, puzzleForDate, outcome, editGuess, SECRET, PREFIX, statistics, shareText } from './lib/game.mjs?v=rashid-1';
 
 const $ = selector => document.querySelector(selector);
 const storageKey = 'personal-wordle-v1';
@@ -13,7 +13,6 @@ let date = localDate(), puzzle = null, dictionary = null, game = null, busy = fa
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const delay = ms => new Promise(resolve => setTimeout(resolve, reducedMotion ? 0 : ms));
 const tiles = [], keys = {};
-const feedURL = 'https://raw.githubusercontent.com/RashidBaddoura/RashidBaddoura.github.io/main/wordle/data/puzzles.json';
 
 function persist() {
   try {
@@ -72,7 +71,15 @@ function render() {
     const guess = game?.guesses[r];
     const text = guess || (r === game?.guesses.length ? game.current : '') || '';
     const states = guess && puzzle ? score(guess, puzzle.solution) : [];
-    for (let c = 0; c < 5; c++) {
+    const row = tiles[r][0].parentElement;
+    const expanded = text.length === 6;
+    row.classList.toggle('expanded', expanded);
+    row.setAttribute('aria-label', `Guess ${r + 1}${expanded ? ', six letters' : ''}`);
+    if (expanded && tiles[r].length === 5) {
+      const tile = document.createElement('div'); tile.className = 'tile reveal';
+      row.append(tile); tiles[r].push(tile);
+    } else if (!expanded && tiles[r].length === 6) tiles[r].pop().remove();
+    for (let c = 0; c < tiles[r].length; c++) {
       const tile = tiles[r][c]; tile.textContent = text[c] || '';
       tile.dataset.state = states[c] || (text[c] ? 'tbd' : 'empty');
       tile.setAttribute('aria-label', text[c] ? `${text[c].toUpperCase()}, ${states[c] || 'not submitted'}` : 'Empty');
@@ -91,34 +98,24 @@ function render() {
   updateWelcome();
 }
 
-async function fetchJSON(url) {
-  const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.json();
-}
 async function loadPuzzle() {
   const id = ++requestId, wantedDate = date; loading = true; puzzle = null; game = null; render();
   $('#feed-error').hidden = false; $('#feed-message').textContent = 'Loading today’s puzzle…'; $('#retry').hidden = true;
   try {
-    const wordsPromise = dictionary ? Promise.resolve(dictionary) : fetch('./data/words.txt').then(response => {
+    const words = dictionary || await fetch('./data/words.txt').then(response => {
       if (!response.ok) throw new Error('Dictionary unavailable');
       return response.text();
     }).then(text => new Set(text.trim().split(/\s+/)));
-    // The published branch feed avoids depending on a Pages rebuild for each daily update.
-    const feeds = await Promise.allSettled([fetchJSON(feedURL), fetchJSON('./data/puzzles.json'), wordsPromise]);
     if (id !== requestId || wantedDate !== date) return;
-    if (feeds[2].status !== 'fulfilled') throw new Error('The word list could not load. Please try again.');
-    dictionary = feeds[2].value;
-    const remote = feeds[0].status === 'fulfilled' && selectPuzzle(feeds[0].value, date);
-    const bundled = feeds[1].status === 'fulfilled' && selectPuzzle(feeds[1].value, date);
-    puzzle = remote || bundled;
-    if (!puzzle) throw new Error('Today’s puzzle is not available yet. Please try again shortly.');
+    dictionary = words;
+    puzzle = puzzleForDate(date);
     const previous = records[date];
-    const valid = previous && previous.puzzleId === puzzle.id && Array.isArray(previous.guesses) && previous.guesses.length <= 6 && previous.guesses.every(word => /^[a-z]{5}$/.test(word));
+    const valid = previous && previous.puzzleId === puzzle.id && Array.isArray(previous.guesses) && previous.guesses.length <= 6 && previous.guesses.every(word => /^[a-z]{5}$/.test(word) || word === SECRET);
     game = valid ? previous : { puzzleId: puzzle.id, guesses: [], current: '', hard: settings.hard, finished: false, won: false };
-    game.current = /^[a-z]{0,5}$/.test(game.current) ? game.current : '';
-    game.won = game.guesses.includes(puzzle.solution); game.finished = game.won || game.guesses.length === 6;
+    game.current = /^[a-z]{0,5}$/.test(game.current) || game.current === SECRET ? game.current : '';
+    Object.assign(game, outcome(game.guesses));
     records[date] = game;
+    persist();
     $('#feed-error').hidden = true;
     announce(`Wordle ${puzzle.number}. ${game.finished ? 'Puzzle complete.' : `${6-game.guesses.length} guesses remaining.`}`);
   } catch (error) {
@@ -133,13 +130,13 @@ async function loadPuzzle() {
 function input(key) {
   if (checkRollover() || $('#welcome').hidden === false || $('#modal').open || busy || loading || !puzzle || !dictionary || game.finished) return;
   if (key === 'Enter') { submit(); return; }
-  if (key === 'Backspace' || key === 'Delete') game.current = game.current.slice(0,-1);
-  else if (/^[a-z]$/i.test(key) && game.current.length < 5) {
-    game.current += key.toLowerCase();
+  if (!editGuess(game, key)) return;
+  persist(); render();
+  if (/^[a-z]$/i.test(key) && game.current.length < 6) {
     const tile = tiles[game.guesses.length][game.current.length-1];
     tile.classList.remove('pop'); void tile.offsetWidth; tile.classList.add('pop');
-  } else return;
-  persist(); render();
+  }
+  if (game.current === SECRET) announce('A sixth tile appeared.');
 }
 function reject(message) {
   toast(message); const row = tiles[game.guesses.length][0].parentElement;
@@ -147,13 +144,14 @@ function reject(message) {
   setTimeout(() => row.classList.remove('shake'), 650);
 }
 async function submit() {
-  if (game.current.length !== 5) return reject('Not enough letters');
-  if (!dictionary.has(game.current) && game.current !== puzzle.solution) return reject('Not in word list');
+  if (game.guesses.length >= 6) return;
+  if (game.current.length !== 5 && game.current !== SECRET) return reject('Not enough letters');
+  if (!dictionary.has(game.current) && game.current !== PREFIX && game.current !== SECRET) return reject('Not in word list');
   const error = game.hard ? hardModeError(game.current, game.guesses, puzzle.solution) : '';
   if (error) return reject(error);
   busy = true;
   const row = game.guesses.length, guess = game.current, states = score(guess,puzzle.solution);
-  game.guesses.push(guess); game.current = ''; game.won = guess === puzzle.solution; game.finished = game.won || game.guesses.length === 6;
+  game.guesses.push(guess); game.current = ''; Object.assign(game, outcome(game.guesses));
   persist();
   await Promise.all(tiles[row].map(async (tile,i) => {
     await delay(i*300); tile.className = 'tile flip-in'; await delay(250);

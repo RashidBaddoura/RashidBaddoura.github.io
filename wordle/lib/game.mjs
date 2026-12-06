@@ -10,14 +10,45 @@ export function dayNumber(date) {
   return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.UTC(2021, 5, 19)) / 86400000);
 }
 
+export const SECRET = 'rashid';
+export const PREFIX = SECRET.slice(0, 5);
+
+export function puzzleForDate(date = localDate()) {
+  return { date, id: `rashid-v1:${date}`, number: dayNumber(date), solution: SECRET };
+}
+
+export function outcome(guesses) {
+  const won = guesses.at(-1) === SECRET;
+  return { won, finished: won || guesses.length >= 6 };
+}
+
+export function editGuess(game, key) {
+  if (game.finished) return false;
+  if (key === 'Backspace' || key === 'Delete') {
+    if (!game.current) return false;
+    game.current = game.current.slice(0, -1);
+    return true;
+  }
+  if (!/^[a-z]$/i.test(key)) return false;
+  const letter = key.toLowerCase();
+  if (game.guesses.length >= 6) return false;
+  if (game.current === PREFIX && letter === 'd') {
+    game.current = SECRET;
+    return true;
+  }
+  if (game.current.length >= 5) return false;
+  game.current += letter;
+  return true;
+}
+
 export function score(guess, answer) {
-  const result = Array(5).fill('absent');
+  const result = Array(guess.length).fill('absent');
   const remaining = {};
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < answer.length; i++) {
     if (guess[i] === answer[i]) result[i] = 'correct';
     else remaining[answer[i]] = (remaining[answer[i]] || 0) + 1;
   }
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < guess.length; i++) {
     if (result[i] !== 'correct' && remaining[guess[i]] > 0) {
       result[i] = 'present';
       remaining[guess[i]]--;
@@ -27,11 +58,11 @@ export function score(guess, answer) {
 }
 
 export function hardModeError(guess, guesses, answer) {
-  const ordinal = ['1st', '2nd', '3rd', '4th', '5th'];
+  const ordinal = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
   for (const previous of guesses) {
     const clues = score(previous, answer);
     const counts = {};
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < previous.length; i++) {
       if (clues[i] === 'correct' && guess[i] !== previous[i]) return `${ordinal[i]} letter must be ${previous[i].toUpperCase()}`;
       if (clues[i] !== 'absent') counts[previous[i]] = (counts[previous[i]] || 0) + 1;
     }
@@ -40,11 +71,6 @@ export function hardModeError(guess, guesses, answer) {
     }
   }
   return '';
-}
-
-export function selectPuzzle(feed, date = localDate()) {
-  const puzzle = feed?.puzzles?.[date];
-  return puzzle && puzzle.date === date && /^[a-z]{5}$/.test(puzzle.solution) && Number.isInteger(puzzle.number) ? puzzle : null;
 }
 
 export function statistics(records, today = localDate()) {
