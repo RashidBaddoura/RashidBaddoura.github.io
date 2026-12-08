@@ -1,5 +1,6 @@
-import { localDate, nextMidnight, dayNumber, score, hardModeError, puzzleForDate, outcome, editGuess, SECRET, PREFIX, statistics, shareText } from './lib/game.mjs?v=rashid-1';
-import { createLetterToy } from './lib/letter-toy.mjs?v=toy-1';
+import { localDate, nextMidnight, dayNumber, score, hardModeError, puzzleForDate, outcome, editGuess, SECRET, PREFIX, statistics, shareText } from './lib/game.mjs?v=zeina-1';
+// Sixth-tile easter egg (see render() below) is disabled while SECRET is a plain 5-letter word.
+// import { createLetterToy } from './lib/letter-toy.mjs?v=toy-1';
 
 const $ = selector => document.querySelector(selector);
 const storageKey = 'personal-wordle-v1';
@@ -74,15 +75,16 @@ function render() {
     const text = guess || (r === game?.guesses.length ? game.current : '') || '';
     const states = guess && puzzle ? score(guess, puzzle.solution) : [];
     const row = tiles[r][0].parentElement;
-    const expanded = text.length === 6;
-    row.setAttribute('aria-label', `Guess ${r + 1}${expanded ? ', six letters' : ''}`);
-    if (expanded && tiles[r].length === 5) {
-      const tile = document.createElement('div'); tile.className = 'tile';
-      letterToys[r] = createLetterToy(tile, tiles[r][4], { reducedMotion, announce });
-      tiles[r].push(tile);
-    } else if (!expanded && tiles[r].length === 6) {
-      letterToys[r].destroy(); letterToys[r] = null; tiles[r].pop();
-    }
+    // Sixth-tile easter egg disabled while SECRET is a plain 5-letter word.
+    // const expanded = text.length === 6;
+    // if (expanded && tiles[r].length === 5) {
+    //   const tile = document.createElement('div'); tile.className = 'tile';
+    //   letterToys[r] = createLetterToy(tile, tiles[r][4], { reducedMotion, announce });
+    //   tiles[r].push(tile);
+    // } else if (!expanded && tiles[r].length === 6) {
+    //   letterToys[r].destroy(); letterToys[r] = null; tiles[r].pop();
+    // }
+    row.setAttribute('aria-label', `Guess ${r + 1}`);
     for (let c = 0; c < tiles[r].length; c++) {
       const tile = tiles[r][c]; tile.textContent = text[c] || '';
       tile.dataset.state = states[c] || (text[c] ? 'tbd' : 'empty');
@@ -140,7 +142,8 @@ function input(key) {
     const tile = tiles[game.guesses.length][game.current.length-1];
     tile.classList.remove('pop'); void tile.offsetWidth; tile.classList.add('pop');
   }
-  if (game.current === SECRET) announce('A sixth tile appeared.');
+  // Sixth-tile easter egg disabled while SECRET is a plain 5-letter word.
+  // if (game.current === SECRET) announce('A sixth tile appeared.');
 }
 function reject(message) {
   toast(message); const row = tiles[game.guesses.length][0].parentElement;

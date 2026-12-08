@@ -10,11 +10,13 @@ export function dayNumber(date) {
   return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.UTC(2021, 5, 19)) / 86400000);
 }
 
-export const SECRET = 'rashid';
-export const PREFIX = SECRET.slice(0, 5);
+export const SECRET = 'zeina';
+// Sixth-tile easter egg (see editGuess below) is disabled while SECRET is a plain 5-letter word.
+// export const PREFIX = SECRET.slice(0, 5);
+export const PREFIX = SECRET;
 
 export function puzzleForDate(date = localDate()) {
-  return { date, id: `rashid-v1:${date}`, number: dayNumber(date), solution: SECRET };
+  return { date, id: `zeina-v1:${date}`, number: dayNumber(date), solution: SECRET };
 }
 
 export function outcome(guesses) {
@@ -32,10 +34,11 @@ export function editGuess(game, key) {
   if (!/^[a-z]$/i.test(key)) return false;
   const letter = key.toLowerCase();
   if (game.guesses.length >= 6) return false;
-  if (game.current === PREFIX && letter === 'd') {
-    game.current = SECRET;
-    return true;
-  }
+  // Sixth-tile easter egg disabled while SECRET is a plain 5-letter word.
+  // if (game.current === PREFIX && letter === 'd') {
+  //   game.current = SECRET;
+  //   return true;
+  // }
   if (game.current.length >= 5) return false;
   game.current += letter;
   return true;
