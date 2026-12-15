@@ -17,12 +17,12 @@ export function puzzleForDate(date = localDate()) {
   return { date, id: `rashid-v1:${date}`, number: dayNumber(date), solution: SECRET };
 }
 
-export function outcome(guesses) {
-  const won = guesses.at(-1) === SECRET;
+export function outcome(guesses, answer = SECRET) {
+  const won = guesses.at(-1) === answer;
   return { won, finished: won || guesses.length >= 6 };
 }
 
-export function editGuess(game, key) {
+export function editGuess(game, key, mode = 'rashid') {
   if (game.finished) return false;
   if (key === 'Backspace' || key === 'Delete') {
     if (!game.current) return false;
@@ -32,13 +32,33 @@ export function editGuess(game, key) {
   if (!/^[a-z]$/i.test(key)) return false;
   const letter = key.toLowerCase();
   if (game.guesses.length >= 6) return false;
-  if (game.current === PREFIX && letter === 'd') {
+  if (mode === 'rashid' && game.current === PREFIX && letter === 'd') {
     game.current = SECRET;
     return true;
   }
   if (game.current.length >= 5) return false;
   game.current += letter;
   return true;
+}
+
+export function selectDailyPuzzle(feed, date = localDate()) {
+  const puzzle = feed?.puzzles?.[date];
+  return puzzle && puzzle.date === date && /^[a-z]{5}$/.test(puzzle.solution) && Number.isInteger(puzzle.number) ? puzzle : null;
+}
+
+export function acceptsGuess(word, dictionary, puzzle, mode) {
+  if (mode === 'rashid' && (word === PREFIX || word === SECRET)) return true;
+  return /^[a-z]{5}$/.test(word) && (dictionary.has(word) || word === puzzle.solution);
+}
+
+export function migrateRecords(saved = {}) {
+  const result = { normal: {}, rashid: {} };
+  for (const [date, game] of Object.entries(saved.records || {})) {
+    if (!game || !Array.isArray(game.guesses)) continue;
+    const mode = String(game.puzzleId).startsWith('rashid-v1:') ? 'rashid' : 'normal';
+    result[mode][date] = game;
+  }
+  return result;
 }
 
 export function score(guess, answer) {
@@ -93,5 +113,5 @@ export function statistics(records, today = localDate()) {
 
 export function shareText(puzzle, game, contrast = false, dark = false) {
   const emoji = { correct: contrast ? '🟧' : '🟩', present: contrast ? '🟦' : '🟨', absent: dark ? '⬛' : '⬜' };
-  return `Wordle ${puzzle.number} ${game.won ? game.guesses.length : 'X'}/6${game.hard ? '*' : ''}\n\n${game.guesses.map(guess => score(guess, puzzle.solution).map(state => emoji[state]).join('')).join('\n')}`;
+  return `Wordle${puzzle.mode === 'rashid' ? ' (Rashid mode)' : ''} ${puzzle.number} ${game.won ? game.guesses.length : 'X'}/6${game.hard ? '*' : ''}\n\n${game.guesses.map(guess => score(guess, puzzle.solution).map(state => emoji[state]).join('')).join('\n')}`;
 }

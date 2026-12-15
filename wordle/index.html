@@ -7,11 +7,12 @@
   <meta name="description" content="A personal Wordle recreation. Six guesses, one daily word, a fresh puzzle at your local midnight.">
   <title>Wordle</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=toy-1">
-  <script type="module" src="app.mjs?v=toy-1"></script>
+  <link rel="stylesheet" href="style.css?v=modes-1">
+  <script type="module" src="app.mjs?v=modes-1"></script>
 </head>
-<body>
+<body data-mode="normal">
   <section id="welcome" class="welcome" aria-labelledby="welcome-title">
+    <button class="mode-control welcome-mode" data-mode-toggle role="switch" aria-checked="false" aria-label="Rashid mode"><span>Rashid mode</span><span class="mode-track" aria-hidden="true"></span></button>
     <div class="welcome-main">
       <img class="wordle-icon" src="icon.svg" alt="" width="80" height="80">
       <h1 id="welcome-title">Wordle</h1>
@@ -32,6 +33,7 @@
         <button class="icon-button" data-modal="settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m10 1-.7 3-2 .9-2.6-1.5-3 5.2L4 10.5v2.7l-2.3 1.9 3 5.2 2.7-1.5 2 .9.6 3h6l.7-3 2-.9 2.6 1.5 3-5.2-2.3-1.9v-2.7l2.3-1.9-3-5.2-2.7 1.5-2-.9L16 1h-6Zm3 7a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z" transform="translate(-1 -1) scale(.97)"/></svg></button>
       </nav>
     </header>
+    <div class="mode-bar"><span id="mode-status">Daily Wordle</span><button class="mode-control" data-mode-toggle role="switch" aria-checked="false" aria-label="Rashid mode"><span>Rashid mode</span><span class="mode-track" aria-hidden="true"></span></button></div>
     <div class="game-content">
       <div class="board-container"><div id="board" class="board" role="group" aria-label="Wordle, six guesses of five letters"></div></div>
       <div id="feed-error" class="feed-error" hidden><p id="feed-message"></p><button class="pill" id="retry">Try again</button></div>

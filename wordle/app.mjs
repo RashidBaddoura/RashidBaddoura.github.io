@@ -1,16 +1,24 @@
-import { localDate, nextMidnight, dayNumber, score, hardModeError, puzzleForDate, outcome, editGuess, SECRET, PREFIX, statistics, shareText } from './lib/game.mjs?v=rashid-1';
+import { localDate, nextMidnight, dayNumber, score, hardModeError, puzzleForDate, outcome, editGuess, SECRET, statistics, shareText, selectDailyPuzzle, acceptsGuess, migrateRecords } from './lib/game.mjs?v=modes-1';
 import { createLetterToy } from './lib/letter-toy.mjs?v=toy-1';
 
 const $ = selector => document.querySelector(selector);
-const storageKey = 'personal-wordle-v1';
+const storageKey = 'personal-wordle-modes-v1';
 let storageOK = true;
-function readSaved() {
-  try { return JSON.parse(localStorage.getItem(storageKey) || '{}'); } catch { return {}; }
+function readSaved(key = storageKey) {
+  try { return JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch { return {}; }
 }
 let saved = readSaved();
+if (!saved.modes) {
+  const legacy = readSaved('personal-wordle-v1');
+  saved = { settings: legacy.settings, seenHelp: legacy.seenHelp, modes: migrateRecords(legacy) };
+}
 let settings = { hard: false, dark: false, contrast: false, ...saved.settings };
-let records = saved.records || {};
-let date = localDate(), puzzle = null, dictionary = null, game = null, busy = false, loading = false, modalKind = '', requestId = 0, rollPending = false;
+let mode = 'normal';
+let modeRecords = { normal: {}, rashid: {}, ...saved.modes };
+let records = modeRecords[mode];
+let date = localDate(), puzzle = null, dictionary = null, game = null, busy = false, loading = false, switching = false, modalKind = '', requestId = 0, rollPending = false;
+const dailyURL = 'https://raw.githubusercontent.com/RashidBaddoura/RashidBaddoura.github.io/main/wordle/data/puzzles.json';
+let dailyCache = null;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const delay = ms => new Promise(resolve => setTimeout(resolve, reducedMotion ? 0 : ms));
 const tiles = [], keys = {};
@@ -19,8 +27,10 @@ const letterToys = [];
 function persist() {
   try {
     const latest = readSaved();
-    records = { ...latest.records, ...records };
-    localStorage.setItem(storageKey, JSON.stringify({ settings, records, seenHelp: saved.seenHelp }));
+    for (const name of ['normal', 'rashid']) modeRecords[name] = { ...modeRecords[name], ...latest.modes?.[name] };
+    records = modeRecords[mode];
+    if (game && puzzle) records[date] = game;
+    localStorage.setItem(storageKey, JSON.stringify({ settings, modes: modeRecords, seenHelp: saved.seenHelp || latest.seenHelp }));
   } catch {
     if (storageOK) toast('Your browser cannot save progress. Keep this page open.');
     storageOK = false;
@@ -36,6 +46,44 @@ function toast(message, duration = 2200) {
   $('#toasts').append(item); setTimeout(() => item.remove(), duration);
 }
 function announce(message) { $('#announcement').textContent = message; }
+function updateModeControls() {
+  document.body.dataset.mode = mode;
+  for (const button of document.querySelectorAll('[data-mode-toggle]')) {
+    button.setAttribute('aria-checked', String(mode === 'rashid'));
+    button.disabled = switching || busy;
+  }
+  $('#mode-status').textContent = mode === 'rashid' ? 'Rashid mode' : 'Daily Wordle';
+}
+function clearLetterToys() {
+  letterToys.forEach((toy, r) => {
+    if (!toy) return;
+    toy.destroy(); letterToys[r] = null;
+    if (tiles[r].length === 6) tiles[r].pop();
+  });
+}
+async function switchMode() {
+  if (switching || busy) return;
+  switching = true; updateModeControls();
+  ++requestId; // An older network response must never repaint the other mode.
+  if ($('#modal').open) $('#modal').close();
+  document.body.classList.add('mode-changing', 'mode-exit');
+  $('#board').classList.add('board-exit');
+  await delay(340);
+  clearLetterToys();
+  mode = mode === 'normal' ? 'rashid' : 'normal';
+  records = modeRecords[mode];
+  updateModeControls();
+  loadPuzzle();
+  document.body.classList.remove('mode-exit');
+  $('#board').classList.remove('board-exit');
+  $('#board').classList.add('board-enter');
+  await delay(420);
+  $('#board').classList.remove('board-enter');
+  document.body.classList.remove('mode-changing');
+  switching = false; updateModeControls();
+  announce(`${mode === 'rashid' ? 'Rashid mode' : 'Daily Wordle'} selected. ${game?.finished ? 'Puzzle complete.' : 'Your progress has been restored.'}`);
+  if (localDate() !== date) checkRollover();
+}
 function updateWelcome() {
   const [y,m,d] = date.split('-').map(Number);
   $('#date-label').textContent = new Date(y,m-1,d).toLocaleDateString('en-US', { month:'long',day:'numeric',year:'numeric' });
@@ -74,7 +122,7 @@ function render() {
     const text = guess || (r === game?.guesses.length ? game.current : '') || '';
     const states = guess && puzzle ? score(guess, puzzle.solution) : [];
     const row = tiles[r][0].parentElement;
-    const expanded = text.length === 6;
+    const expanded = mode === 'rashid' && text.length === 6;
     row.setAttribute('aria-label', `Guess ${r + 1}${expanded ? ', six letters' : ''}`);
     if (expanded && tiles[r].length === 5) {
       const tile = document.createElement('div'); tile.className = 'tile';
@@ -100,24 +148,40 @@ function render() {
     key.setAttribute('aria-label', `${label}${stateByKey[letter] ? `, ${stateByKey[letter]}` : ''}`);
   }
   updateWelcome();
+  updateModeControls();
+}
+
+async function getDailyPuzzle(wantedDate) {
+  if (dailyCache?.date === wantedDate) return dailyCache;
+  const feeds = await Promise.allSettled([dailyURL, './data/puzzles.json'].map(async url => {
+    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+    if (!response.ok) throw new Error('Daily feed unavailable');
+    return selectDailyPuzzle(await response.json(), wantedDate);
+  }));
+  const result = feeds.find(item => item.status === 'fulfilled' && item.value)?.value;
+  if (!result) throw new Error('Today’s daily puzzle is not available yet. Try again shortly, or switch to Rashid mode.');
+  dailyCache = result;
+  return result;
 }
 
 async function loadPuzzle() {
-  const id = ++requestId, wantedDate = date; loading = true; puzzle = null; game = null; render();
+  const id = ++requestId, wantedDate = date, wantedMode = mode; loading = true; puzzle = null; game = null; render();
   $('#feed-error').hidden = false; $('#feed-message').textContent = 'Loading today’s puzzle…'; $('#retry').hidden = true;
   try {
-    const words = dictionary || await fetch('./data/words.txt').then(response => {
+    const wordsPromise = dictionary ? Promise.resolve(dictionary) : fetch('./data/words.txt').then(response => {
       if (!response.ok) throw new Error('Dictionary unavailable');
       return response.text();
     }).then(text => new Set(text.trim().split(/\s+/)));
-    if (id !== requestId || wantedDate !== date) return;
+    const [words, selectedPuzzle] = await Promise.all([wordsPromise, mode === 'rashid' ? Promise.resolve(puzzleForDate(date)) : getDailyPuzzle(date)]);
+    if (id !== requestId || wantedDate !== date || wantedMode !== mode) return;
     dictionary = words;
-    puzzle = puzzleForDate(date);
+    puzzle = { ...selectedPuzzle, mode };
     const previous = records[date];
-    const valid = previous && previous.puzzleId === puzzle.id && Array.isArray(previous.guesses) && previous.guesses.length <= 6 && previous.guesses.every(word => /^[a-z]{5}$/.test(word) || word === SECRET);
+    const valid = previous && previous.puzzleId === puzzle.id && Array.isArray(previous.guesses) && previous.guesses.length <= 6 && previous.guesses.every(word => /^[a-z]{5}$/.test(word) || (mode === 'rashid' && word === SECRET));
     game = valid ? previous : { puzzleId: puzzle.id, guesses: [], current: '', hard: settings.hard, finished: false, won: false };
-    game.current = /^[a-z]{0,5}$/.test(game.current) || game.current === SECRET ? game.current : '';
-    Object.assign(game, outcome(game.guesses));
+    game.current = /^[a-z]{0,5}$/.test(game.current) || (mode === 'rashid' && game.current === SECRET) ? game.current : '';
+    Object.assign(game, outcome(game.guesses, puzzle.solution));
+    settings.hard = game.hard;
     records[date] = game;
     persist();
     $('#feed-error').hidden = true;
@@ -132,15 +196,15 @@ async function loadPuzzle() {
 }
 
 function input(key) {
-  if (checkRollover() || $('#welcome').hidden === false || $('#modal').open || busy || loading || !puzzle || !dictionary || game.finished) return;
+  if (checkRollover() || $('#welcome').hidden === false || $('#modal').open || switching || busy || loading || !puzzle || !dictionary || game.finished) return;
   if (key === 'Enter') { submit(); return; }
-  if (!editGuess(game, key)) return;
+  if (!editGuess(game, key, mode)) return;
   persist(); render();
   if (/^[a-z]$/i.test(key) && game.current.length < 6) {
     const tile = tiles[game.guesses.length][game.current.length-1];
     tile.classList.remove('pop'); void tile.offsetWidth; tile.classList.add('pop');
   }
-  if (game.current === SECRET) announce('A sixth tile appeared.');
+  if (mode === 'rashid' && game.current === SECRET) announce('A sixth tile appeared.');
 }
 function reject(message) {
   toast(message); const row = tiles[game.guesses.length][0].parentElement;
@@ -149,13 +213,13 @@ function reject(message) {
 }
 async function submit() {
   if (game.guesses.length >= 6) return;
-  if (game.current.length !== 5 && game.current !== SECRET) return reject('Not enough letters');
-  if (!dictionary.has(game.current) && game.current !== PREFIX && game.current !== SECRET) return reject('Not in word list');
+  if (game.current.length !== 5 && !(mode === 'rashid' && game.current === SECRET)) return reject('Not enough letters');
+  if (!acceptsGuess(game.current, dictionary, puzzle, mode)) return reject('Not in word list');
   const error = game.hard ? hardModeError(game.current, game.guesses, puzzle.solution) : '';
   if (error) return reject(error);
-  busy = true;
+  busy = true; updateModeControls();
   const row = game.guesses.length, guess = game.current, states = score(guess,puzzle.solution);
-  game.guesses.push(guess); game.current = ''; Object.assign(game, outcome(game.guesses));
+  game.guesses.push(guess); game.current = ''; Object.assign(game, outcome(game.guesses, puzzle.solution));
   persist();
   await Promise.all(tiles[row].map(async (tile,i) => {
     await delay(i*300); tile.className = 'tile flip-in'; await delay(250);
@@ -169,7 +233,7 @@ async function submit() {
   const finished = game.finished;
   if (finished) await delay(1600);
   tiles[row].forEach(tile => { tile.classList.remove('bounce'); tile.style.animationDelay=''; });
-  busy = false;
+  busy = false; updateModeControls();
   if (rollPending || localDate() !== date) { rollPending = false; checkRollover(); }
   else if (finished) openModal('stats');
 }
@@ -186,7 +250,7 @@ function fillModal(kind) {
   ].map(([key,title,description])=>`<div class="setting"><div><div class="setting-name" id="setting-${key}">${title}</div>${description?`<p>${description}</p>`:''}</div><button class="switch" role="switch" aria-labelledby="setting-${key}" aria-checked="${settings[key]}" data-setting="${key}"></button></div>`).join('')}<p class="small divider">Settings and stats are stored in this browser. <button class="text-link" data-modal="about">About this version</button></p>`;
   if (kind === 'stats') {
     const s = statistics(records,date), largest = Math.max(1,...s.distribution);
-    content = `<h2 id="modal-title" class="stats-title">Statistics</h2><div class="stats">${[[s.played,'Played'],[s.winPercent,'Win %'],[s.current,'Current<br>Streak'],[s.max,'Max<br>Streak']].map(([value,label])=>`<div class="stat"><strong>${value}</strong><span>${label}</span></div>`).join('')}</div><h3>GUESS DISTRIBUTION</h3>${s.played ? s.distribution.map((value,i)=>`<div class="distribution-row"><span>${i+1}</span><div class="bar-space"><div class="bar ${game?.won && game.guesses.length===i+1?'highlight':''}" style="width:${Math.max(8,value/largest*100)}%">${value}</div></div></div>`).join('') : '<p class="center">No data</p>'}${game?.finished?`<div class="stats-bottom"><div><div class="countdown-label">Next Wordle</div><div class="countdown" id="countdown"></div></div><button class="share" id="share">Share <svg viewBox="0 0 24 24"><circle cx="18" cy="4" r="3"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="20" r="3"/><path d="m8 10 7-4M8 14l7 4"/></svg></button></div>`:'<p class="small divider center">Finish today’s puzzle to share your results.</p>'}<p class="small center">${game?.hard?'Hard Mode · ':''}Statistics saved on this device.</p>`;
+    content = `<h2 id="modal-title" class="stats-title">Statistics</h2><p class="center small">${mode === 'rashid' ? 'Rashid mode' : 'Daily Wordle'}</p><div class="stats">${[[s.played,'Played'],[s.winPercent,'Win %'],[s.current,'Current<br>Streak'],[s.max,'Max<br>Streak']].map(([value,label])=>`<div class="stat"><strong>${value}</strong><span>${label}</span></div>`).join('')}</div><h3>GUESS DISTRIBUTION</h3>${s.played ? s.distribution.map((value,i)=>`<div class="distribution-row"><span>${i+1}</span><div class="bar-space"><div class="bar ${game?.won && game.guesses.length===i+1?'highlight':''}" style="width:${Math.max(8,value/largest*100)}%">${value}</div></div></div>`).join('') : '<p class="center">No data</p>'}${game?.finished?`<div class="stats-bottom"><div><div class="countdown-label">Next Wordle</div><div class="countdown" id="countdown"></div></div><button class="share" id="share">Share <svg viewBox="0 0 24 24"><circle cx="18" cy="4" r="3"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="20" r="3"/><path d="m8 10 7-4M8 14l7 4"/></svg></button></div>`:'<p class="small divider center">Finish today’s puzzle to share your results.</p>'}<p class="small center">${game?.hard?'Hard Mode · ':''}Statistics saved on this device.</p>`;
   }
   if (kind === 'about') content = '<h2 id="modal-title">Wordle</h2><p class="instructions">One word. Six guesses. A new puzzle every day at midnight in your local timezone.</p><p class="instructions">Your progress and statistics are saved in this browser. No account needed.</p><p class="small divider">Word dictionary: <a href="https://github.com/tabatkins/wordle-list">Tab Atkins</a> · <a href="data/WORDS-LICENSE.txt">MIT license</a></p>';
   $('#modal-content').innerHTML = content;
@@ -215,7 +279,8 @@ async function share() {
 }
 function checkRollover() {
   if (localDate() === date) return false;
-  if (busy) { rollPending = true; return true; }
+  if (busy || switching) { rollPending = true; return true; }
+  rollPending = false;
   date = localDate();
   if ($('#modal').open) $('#modal').close();
   toast('A new Wordle is ready',3000); loadPuzzle(); return true;
@@ -227,6 +292,10 @@ $('#play').addEventListener('click',()=>{
   else if (game?.finished) openModal('stats');
 });
 $('#retry').addEventListener('click',loadPuzzle);
+document.querySelectorAll('[data-mode-toggle]').forEach(button => button.addEventListener('click', event => {
+  if (event.detail) button.blur();
+  switchMode();
+}));
 document.addEventListener('click',event=>{
   const modalButton = event.target.closest('[data-modal]'); if (modalButton) openModal(modalButton.dataset.modal);
   const setting = event.target.closest('[data-setting]');
@@ -248,11 +317,15 @@ $('#modal').addEventListener('click',event=>{
 $('#modal').addEventListener('close',()=>{ modalKind=''; });
 document.addEventListener('keydown',event=>{
   if (event.ctrlKey || event.metaKey || event.altKey || $('#modal').open || !$('#welcome').hidden) return;
+  if (event.target.closest('[data-mode-toggle]')) {
+    if (['Enter', ' '].includes(event.key)) return;
+    if (/^[a-z]$/i.test(event.key)) event.target.closest('[data-mode-toggle]').blur();
+  }
   if (/^[a-z]$/i.test(event.key) || ['Enter','Backspace','Delete'].includes(event.key)) { event.preventDefault(); input(event.key); }
 });
 window.addEventListener('storage',event=>{
-  if (event.key!==storageKey || busy) return;
-  saved = readSaved(); settings = {...settings,...saved.settings}; records = saved.records || {};
+  if (event.key!==storageKey || busy || switching) return;
+  saved = readSaved(); settings = {...settings,...saved.settings}; modeRecords = { normal: {}, rashid: {}, ...saved.modes }; records = modeRecords[mode];
   if (puzzle && records[date]?.puzzleId === puzzle.id) game = records[date];
   applySettings(); render();
 });
