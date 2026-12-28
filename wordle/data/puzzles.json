@@ -1,13 +1,6 @@
 {
   "source": "https://www.nytimes.com/svc/wordle/v2/",
   "puzzles": {
-    "2026-12-13": {
-      "date": "2026-12-13",
-      "id": 5167,
-      "number": 2003,
-      "solution": "remap",
-      "editor": "Tracy Bennett"
-    },
     "2026-12-14": {
       "date": "2026-12-14",
       "id": 864,
@@ -153,6 +146,13 @@
       "id": 1027,
       "number": 2024,
       "solution": "bushy",
+      "editor": "Tracy Bennett"
+    },
+    "2027-01-04": {
+      "date": "2027-01-04",
+      "id": 671,
+      "number": 2025,
+      "solution": "chaff",
       "editor": "Tracy Bennett"
     }
   }
