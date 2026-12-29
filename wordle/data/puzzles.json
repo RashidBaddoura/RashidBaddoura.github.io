@@ -1,13 +1,6 @@
 {
   "source": "https://www.nytimes.com/svc/wordle/v2/",
   "puzzles": {
-    "2026-12-14": {
-      "date": "2026-12-14",
-      "id": 864,
-      "number": 2004,
-      "solution": "vista",
-      "editor": "Tracy Bennett"
-    },
     "2026-12-15": {
       "date": "2026-12-15",
       "id": 1469,
@@ -153,6 +146,13 @@
       "id": 671,
       "number": 2025,
       "solution": "chaff",
+      "editor": "Tracy Bennett"
+    },
+    "2027-01-05": {
+      "date": "2027-01-05",
+      "id": 2364,
+      "number": 2026,
+      "solution": "panda",
       "editor": "Tracy Bennett"
     }
   }
