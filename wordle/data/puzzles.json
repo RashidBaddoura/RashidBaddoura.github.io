@@ -1,13 +1,6 @@
 {
   "source": "https://www.nytimes.com/svc/wordle/v2/",
   "puzzles": {
-    "2026-12-15": {
-      "date": "2026-12-15",
-      "id": 1469,
-      "number": 2005,
-      "solution": "afire",
-      "editor": "Tracy Bennett"
-    },
     "2026-12-16": {
       "date": "2026-12-16",
       "id": 4817,
@@ -153,6 +146,13 @@
       "id": 2364,
       "number": 2026,
       "solution": "panda",
+      "editor": "Tracy Bennett"
+    },
+    "2027-01-06": {
+      "date": "2027-01-06",
+      "id": 4710,
+      "number": 2027,
+      "solution": "exude",
       "editor": "Tracy Bennett"
     }
   }
