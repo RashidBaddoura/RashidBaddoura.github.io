@@ -1,13 +1,6 @@
 {
   "source": "https://www.nytimes.com/svc/wordle/v2/",
   "puzzles": {
-    "2026-12-16": {
-      "date": "2026-12-16",
-      "id": 4817,
-      "number": 2006,
-      "solution": "layup",
-      "editor": "Tracy Bennett"
-    },
     "2026-12-17": {
       "date": "2026-12-17",
       "id": 5163,
@@ -153,6 +146,13 @@
       "id": 4710,
       "number": 2027,
       "solution": "exude",
+      "editor": "Tracy Bennett"
+    },
+    "2027-01-07": {
+      "date": "2027-01-07",
+      "id": 5008,
+      "number": 2028,
+      "solution": "splay",
       "editor": "Tracy Bennett"
     }
   }
