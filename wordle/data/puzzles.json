@@ -1,13 +1,6 @@
 {
   "source": "https://www.nytimes.com/svc/wordle/v2/",
   "puzzles": {
-    "2026-12-18": {
-      "date": "2026-12-18",
-      "id": 973,
-      "number": 2008,
-      "solution": "tread",
-      "editor": "Tracy Bennett"
-    },
     "2026-12-19": {
       "date": "2026-12-19",
       "id": 540,
@@ -153,6 +146,13 @@
       "id": 4071,
       "number": 2029,
       "solution": "shrub",
+      "editor": "Tracy Bennett"
+    },
+    "2027-01-09": {
+      "date": "2027-01-09",
+      "id": 4767,
+      "number": 2030,
+      "solution": "peppy",
       "editor": "Tracy Bennett"
     }
   }
